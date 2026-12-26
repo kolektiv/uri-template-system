@@ -5,24 +5,127 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  ci:
-    name: Continuous Integration
+  # Everything, with the toolchain the development shell has: the nightly
+  # pinned in rust-toolchain.toml.
+  check:
+    name: Check
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-    - uses: actions/checkout@v3
+    - name: Checkout
+      uses: actions/checkout@v7
       with:
         submodules: recursive
-    - uses: swatinem/rust-cache@v2
+
+    - name: Toolchain
+      run: rustup toolchain install && cargo --version
+
+    - name: Cache
+      uses: actions/cache@v6
       with:
-        shared-key: "ci"
+        path: |
+          ~/.cargo/bin/
+          ~/.cargo/registry/index/
+          ~/.cargo/registry/cache/
+          ~/.cargo/git/db/
+          target/
+        key: ${{ runner.os }}-check-${{ hashFiles('rust-toolchain.toml', '**/Cargo.lock') }}
+
+    - name: Format
+      run: cargo fmt --check
+
     - name: Lint
-      run: cargo clippy
-    - name: Build
-      run: cargo build --verbose
+      run: |
+        cargo clippy --workspace --all-targets --locked -- -D warnings
+        cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+    - name: Document
+      env:
+        RUSTDOCFLAGS: -D warnings
+      run: cargo doc --workspace --no-deps --locked
+
     - name: Test
-      run: cargo test --verbose
+      run: cargo test --workspace --locked
+
+  # The tests again with the stable toolchain, which is the one most of the
+  # crates' users have.
+  stable:
+    name: Stable (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, macos-latest, windows-latest ]
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        submodules: recursive
+
+    - name: Toolchain
+      run: rustup toolchain install stable --profile minimal --no-self-update
+
+    - name: Cache
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cargo/bin/
+          ~/.cargo/registry/index/
+          ~/.cargo/registry/cache/
+          ~/.cargo/git/db/
+          target/
+        key: ${{ runner.os }}-stable-${{ hashFiles('**/Cargo.lock') }}
+
+    - name: Test
+      run: cargo +stable test --workspace --locked
+
+  # The published crates with the oldest toolchain they promise to build with:
+  # rust-version in the workspace manifest (`msrv` in the development shell).
+  # Cargo.lock holds the latest versions, which that toolchain cannot build, so
+  # the dependencies are first resolved afresh to versions which it can.
+  msrv:
+    name: Minimum Rust Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Toolchain
+      run: |
+        version=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+        rustup toolchain install stable "$version" --profile minimal --no-self-update
+        echo "MSRV=$version" >> "$GITHUB_ENV"
+
+    - name: Cache
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cargo/bin/
+          ~/.cargo/registry/index/
+          ~/.cargo/registry/cache/
+          ~/.cargo/git/db/
+          target/
+        key: ${{ runner.os }}-msrv-${{ hashFiles('**/Cargo.toml') }}
+
+    - name: Resolve
+      env:
+        CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
+      run: cargo +stable generate-lockfile
+
+    - name: Check
+      run: cargo "+$MSRV" check --locked --package uri-template-system

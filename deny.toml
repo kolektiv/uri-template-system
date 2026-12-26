@@ -1,0 +1,24 @@
+# cargo-deny: what we accept from dependencies. Run `cargo deny check`.
+
+[graph]
+# The comparison crates behind the tests' optional features are not part of
+# anything published, and are left out.
+all-features = false
+
+[advisories]
+ignore = []
+version = 2
+
+[licenses]
+version = 2
+# AGPL-3.0-only is the workspace's own licence.
+allow = ["AGPL-3.0-only", "Apache-2.0", "MIT", "Unicode-3.0", "Zlib"]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-git = "deny"
+unknown-registry = "deny"

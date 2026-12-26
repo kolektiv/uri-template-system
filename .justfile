@@ -15,6 +15,17 @@ test *args:
     #!/usr/bin/env bash
     cargo test --features {{test_features}} {{args}}
 
+# Everything CI's check job runs, in the same order
+
+check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo fmt --check
+    cargo clippy --workspace --all-targets --locked -- -D warnings
+    cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
+    cargo test --workspace --locked
+
 # Criterion (Benches)
 
 criterion_home := data_home/"criterion"/project_name
