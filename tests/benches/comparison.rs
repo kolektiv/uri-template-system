@@ -43,7 +43,7 @@ fn bench_set(c: &mut Criterion, name: &str, groups: Vec<Group>) {
                     output.extend(input.iter().map(|template| harness.test(template, &values)));
                 },
                 BatchSize::SmallInput,
-            )
+            );
         });
 
         #[cfg(feature = "uritemplate-next")]
@@ -61,7 +61,7 @@ fn bench_set(c: &mut Criterion, name: &str, groups: Vec<Group>) {
                         );
                     },
                     BatchSize::SmallInput,
-                )
+                );
             });
         }
 
@@ -81,7 +81,7 @@ fn bench_set(c: &mut Criterion, name: &str, groups: Vec<Group>) {
                         );
                     },
                     BatchSize::SmallInput,
-                )
+                );
             });
         }
     }
@@ -89,7 +89,7 @@ fn bench_set(c: &mut Criterion, name: &str, groups: Vec<Group>) {
     g.finish();
 }
 
-fn setup(cases: &Vec<Case>) -> (Vec<String>, Vec<String>) {
+fn setup(cases: &[Case]) -> (Vec<String>, Vec<String>) {
     (
         cases.iter().map(|c| c.template.clone()).collect(),
         Vec::with_capacity(cases.len()),

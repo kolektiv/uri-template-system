@@ -5,12 +5,16 @@ categories.workspace = true
 description = "URI Template System Core (prefer top-level URI Template System)"
 documentation.workspace = true
 edition.workspace = true
-homepage.workspace = true
+keywords.workspace = true
 license.workspace = true
 readme = "README.md"
+repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 fnv = "1"
-thiserror = "1"
+thiserror = "2"

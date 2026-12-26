@@ -130,7 +130,7 @@ impl Satisfy for PercentEncoded {
         let mut pos = 0;
 
         loop {
-            match input[pos..].as_bytes() {
+            match &input.as_bytes()[pos..] {
                 [b'%', a, b, ..] if a.is_ascii_hexdigit() && b.is_ascii_hexdigit() => pos += 3,
                 _ => break,
             }
@@ -168,10 +168,9 @@ where
         input
             .chars()
             .position(|c| c.is_ascii() || !(self.predicate)(c))
-            .map_or_else(
-                || input.len(),
-                |p| (p..p + 4).find(|p| input.is_char_boundary(*p)).unwrap(),
-            )
+            .map_or(input.len(), |p| {
+                (p..p + 4).find(|p| input.is_char_boundary(*p)).unwrap()
+            })
     }
 }
 

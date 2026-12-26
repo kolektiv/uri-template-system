@@ -19,8 +19,8 @@ pub struct Values {
 impl Values {
     /// Adds a new [`Value`] to the [`Values`] collection and returns the
     /// modified collection to allow for chaining of calls during
-    /// construction. Values may be any type which implements `Into<Value>`
-    /// - this will generally be a concrete [`Value`] but may be your own
+    /// construction. Values may be any type which implements `Into<Value>`:
+    /// this will generally be a concrete [`Value`] but may be your own
     /// type for which this trait has been implemented.
     ///
     /// For clarity, it may be better to implement a suitable iterator trait for

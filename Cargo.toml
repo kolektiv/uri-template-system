@@ -2,19 +2,43 @@
 members = ["core", "meta", "tests"]
 resolver = "2"
 
+[workspace.lints.clippy]
+cargo = "warn"
+complexity = "warn"
+correctness = "deny"
+pedantic = "warn"
+perf = "warn"
+restriction = "allow"
+style = "warn"
+suspicious = "warn"
+
+[workspace.lints.rust]
+deprecated_safe = "warn"
+future_incompatible = "warn"
+keyword_idents = "warn"
+let_underscore = "warn"
+nonstandard_style = "warn"
+refining_impl_trait = "warn"
+rust_2018_compatibility = "warn"
+rust_2018_idioms = "warn"
+rust_2021_compatibility = "warn"
+rust_2024_compatibility = "warn"
+unused = "warn"
+
 [workspace.package]
 authors = ["Andrew Cherry (kolektiv)"]
 categories = [
-  "data-structures",
-  "network-programming",
-  "parser-implementations",
-  "template-engine",
-  "web-programming",
+    "data-structures",
+    "network-programming",
+    "parser-implementations",
+    "template-engine",
+    "web-programming",
 ]
 documentation = "https://docs.rs/uri-template-system"
 edition = "2021"
-homepage = "https://github.com/kolektiv/uri-template-system"
+keywords = ["rfc6570", "template", "uri", "url"]
 license = "AGPL-3.0-only"
 readme = "README.md"
+repository = "https://github.com/kolektiv/uri-template-system"
 rust-version = "1.64.0"
 version = "0.1.5"

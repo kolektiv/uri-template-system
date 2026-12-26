@@ -90,7 +90,8 @@ impl<'t> TryParse<'t> for Template<'t> {
 
 impl<'t> TryParse<'t> for Vec<Component<'t>> {
     fn try_parse(raw: &'t str, global: usize) -> Result<(usize, Self), ParseError> {
-        let mut parsed_components = Self::new(); // TODO: Check if a default capacity estimation improves perf
+        // TODO: Check if a default capacity estimation improves perf
+        let mut parsed_components = Self::new();
         let mut state = ComponentState::default();
 
         loop {
