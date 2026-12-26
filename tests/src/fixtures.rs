@@ -22,6 +22,11 @@ pub fn extended_tests() -> Vec<Group> {
     data().2.clone()
 }
 
+#[must_use]
+pub fn negative_tests() -> Vec<Group> {
+    data().3.clone()
+}
+
 // -----------------------------------------------------------------------------
 
 // Types
@@ -49,8 +54,9 @@ pub enum Variable {
 
 #[derive(Clone, Debug)]
 pub enum Expansion {
-    Single(String),
+    Failure,
     Multiple(Vec<String>),
+    Single(String),
 }
 
 // -----------------------------------------------------------------------------
@@ -76,22 +82,26 @@ enum JSONVariable {
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 enum JSONExpansion {
-    String(String),
+    Failure(bool),
     List(Vec<String>),
+    String(String),
 }
 
 // -----------------------------------------------------------------------------
 
 // Data
 
-static DATA: OnceLock<(Vec<Group>, Vec<Group>, Vec<Group>)> = OnceLock::new();
+type Data = (Vec<Group>, Vec<Group>, Vec<Group>, Vec<Group>);
 
-fn data() -> &'static (Vec<Group>, Vec<Group>, Vec<Group>) {
+static DATA: OnceLock<Data> = OnceLock::new();
+
+fn data() -> &'static Data {
     DATA.get_or_init(|| {
         (
             load(include_str!("../data/spec-examples.json")),
             load(include_str!("../data/spec-examples-by-section.json")),
             load(include_str!("../data/extended-tests.json")),
+            load(include_str!("../data/negative-tests.json")),
         )
     })
 }
@@ -120,6 +130,11 @@ fn load(fixtures_json: &str) -> Vec<Group> {
                 .map(|(template, expansion)| Case {
                     template,
                     expansion: match expansion {
+                        JSONExpansion::Failure(expanded) => {
+                            assert!(!expanded, "an expansion is a string, a list of strings or false");
+
+                            Expansion::Failure
+                        }
                         JSONExpansion::List(expansion) => Expansion::Multiple(expansion),
                         JSONExpansion::String(expansion) => Expansion::Single(expansion),
                     },

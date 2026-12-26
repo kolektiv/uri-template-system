@@ -5,7 +5,7 @@
 URI Templates [(RFC6570)](https://datatracker.ietf.org/doc/html/rfc6570) are an underrated tool for web programming. They regularise the construction of URIs and related forms, removing the need for ad-hoc string manipulation, and can help provide consistency across complex web applications.
 
 ```rust
-use uri_template_system_core::{ Template, Value, Values };
+use uri_template_system::{ Template, Value, Values };
 
 let template = Template::parse("/hello/{name}/from{/library*}").unwrap();
 let values = Values::default()

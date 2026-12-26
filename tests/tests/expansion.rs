@@ -55,6 +55,12 @@ fn test_set(name: &str, groups: Vec<Group>, harness: &impl Harness) {
             let actual = harness.test(template, &values);
 
             match expansion {
+                Expansion::Failure => {
+                    panic!(
+                        "{name} - {i}: Expansion sets hold no failure cases (see \
+                         tests/negative.rs).\nTemplate: \"{template}\""
+                    )
+                }
                 Expansion::Multiple(expected) => {
                     assert!(
                         expected.contains(&actual),
