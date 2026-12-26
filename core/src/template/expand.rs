@@ -62,7 +62,7 @@ pub enum ExpandError {
 
 // Template
 
-impl<'t> Expand for Template<'t> {
+impl Expand for Template<'_> {
     fn expand(&self, values: &Values, write: &mut impl Write) -> Result<(), ExpandError> {
         self.components
             .iter()
@@ -74,7 +74,7 @@ impl<'t> Expand for Template<'t> {
 
 // Component
 
-impl<'t> Expand for Component<'t> {
+impl Expand for Component<'_> {
     fn expand(&self, values: &Values, write: &mut impl Write) -> Result<(), ExpandError> {
         match self {
             Self::Expression(expression) => expression.expand(values, write),
@@ -87,7 +87,7 @@ impl<'t> Expand for Component<'t> {
 
 // Expression
 
-impl<'t> Expand for Expression<'t> {
+impl Expand for Expression<'_> {
     #[allow(clippy::cognitive_complexity)] // TODO: Reduce?
     #[allow(clippy::equatable_if_let)]
     #[allow(clippy::too_many_lines)]
@@ -103,17 +103,18 @@ impl<'t> Expand for Expression<'t> {
         for (var_name, modifier) in &self.variable_list {
             // Lookup the value for the scanned variable name, and then
             //
-            // * If the varname is unknown or corresponds to a variable with an undefined
-            //   value (Section 2.3), then skip to the next varspec.
+            // * If the varname is unknown or corresponds to a variable with an
+            //   undefined value (Section 2.3), then skip to the next varspec.
 
             let value = match values.get(var_name.name()) {
                 Some(value) if value.defined() => value,
                 _ => continue,
             };
 
-            // * If this is the first defined variable for this expression, append the first
-            //   string for this expression type to the result string and remember that it
-            //   has been done.  Otherwise, append the sep string to the result string.
+            // * If this is the first defined variable for this expression,
+            //   append the first string for this expression type to the result
+            //   string and remember that it has been done.  Otherwise, append
+            //   the sep string to the result string.
 
             if first {
                 if let Some(c) = behaviour.first {
@@ -129,14 +130,15 @@ impl<'t> Expand for Expression<'t> {
                 // If this variable's value is a string, then
 
                 if behaviour.named {
-                    // * if named is true, append the varname to the result string using the same
-                    //   encoding process as for literals, and
+                    // * if named is true, append the varname to the result
+                    //   string using the same encoding process as for literals,
+                    //   and
 
                     write.encode(var_name.name(), &satisfy::unreserved_or_reserved())?;
 
                     if value.is_empty() {
-                        // + if the value is empty, append the ifemp string to the result string and
-                        //   skip to the next varspec;
+                        // + if the value is empty, append the ifemp string to
+                        //   the result string and skip to the next varspec;
 
                         if let Some(c) = behaviour.ifemp {
                             write.write_char(c)?;
@@ -150,37 +152,41 @@ impl<'t> Expand for Expression<'t> {
 
                 match modifier {
                     Some(Modifier::Prefix(length)) => {
-                        // * if a prefix modifier is present and the prefix length is less than the
-                        //   value string length in number of Unicode characters, append that number
-                        //   of characters from the beginning of the value string to the result
-                        //   string, after pct-encoding any characters that are not in the allow
-                        //   set, while taking care not to split multi-octet or pct-encoded triplet
-                        //   characters that represent a single Unicode code point;
+                        // * if a prefix modifier is present and the prefix
+                        //   length is less than the value string length in
+                        //   number of Unicode characters, append that number of
+                        //   characters from the beginning of the value string
+                        //   to the result string, after pct-encoding any
+                        //   characters that are not in the allow set, while
+                        //   taking care not to split multi-octet or pct-encoded
+                        //   triplet characters that represent a single Unicode
+                        //   code point;
 
-                        let pos: usize = value.chars().take(*length).map(char::len_utf8).sum();
+                        let pos = prefix_length(value, *length, &behaviour.allow);
 
                         write.encode(&value[..pos], &satisfier)?;
                     }
                     _ => {
-                        // * otherwise, append the value to the result string after pct-encoding any
-                        //   characters that are not in the allow set.
+                        // * otherwise, append the value to the result string
+                        //   after pct-encoding any characters that are not in
+                        //   the allow set.
 
                         write.encode(value, &satisfier)?;
                     }
-                };
+                }
             } else if let Some(Modifier::Explode) = modifier {
                 // else if an explode modifier is given, then
 
                 if behaviour.named {
-                    // * if named is true, then for each defined list member or array (name, value)
-                    //   pair with a defined value, do:
+                    // * if named is true, then for each defined list member or
+                    //   array (name, value) pair with a defined value, do:
 
                     if let Value::AssociativeArray(value) = value {
                         let mut first = true;
 
                         for (name, value) in value {
-                            // + if this is not the first defined member/value, append the sep
-                            //   string to the result string;
+                            // + if this is not the first defined member/value,
+                            //   append the sep string to the result string;
 
                             if first {
                                 first = false;
@@ -188,15 +194,17 @@ impl<'t> Expand for Expression<'t> {
                                 write.write_char(behaviour.sep)?;
                             }
 
-                            // + if this is a pair, append the name to the result string using the
-                            //   same encoding process as for literals;
+                            // + if this is a pair, append the name to the
+                            //   result string using the same encoding process
+                            //   as for literals;
 
                             write.encode(name, &satisfy::unreserved_or_reserved())?;
 
-                            // + if the member/value is empty, append the ifemp string to the result
-                            //   string; otherwise, append "=" and the member/value to the result
-                            //   string, after pct-encoding any member/value characters that are not
-                            //   in the allow set.
+                            // + if the member/value is empty, append the ifemp
+                            //   string to the result string; otherwise, append
+                            //   "=" and the member/value to the result string,
+                            //   after pct-encoding any member/value characters
+                            //   that are not in the allow set.
 
                             if value.is_empty() {
                                 if let Some(c) = behaviour.ifemp {
@@ -211,8 +219,8 @@ impl<'t> Expand for Expression<'t> {
                         let mut first = true;
 
                         for value in value {
-                            // + if this is not the first defined member/value, append the sep
-                            //   string to the result string;
+                            // + if this is not the first defined member/value,
+                            //   append the sep string to the result string;
 
                             if first {
                                 first = false;
@@ -220,15 +228,17 @@ impl<'t> Expand for Expression<'t> {
                                 write.write_char(behaviour.sep)?;
                             }
 
-                            // + if this is a list, append the varname to the result string using
-                            //   the same encoding process as for literals;
+                            // + if this is a list, append the varname to the
+                            //   result string using the same encoding process
+                            //   as for literals;
 
                             write.encode(var_name.name(), &satisfy::unreserved_or_reserved())?;
 
-                            // + if the member/value is empty, append the ifemp string to the result
-                            //   string; otherwise, append "=" and the member/value to the result
-                            //   string, after pct-encoding any member/value characters that are not
-                            //   in the allow set.
+                            // + if the member/value is empty, append the ifemp
+                            //   string to the result string; otherwise, append
+                            //   "=" and the member/value to the result string,
+                            //   after pct-encoding any member/value characters
+                            //   that are not in the allow set.
 
                             if value.is_empty() {
                                 if let Some(c) = behaviour.ifemp {
@@ -244,20 +254,23 @@ impl<'t> Expand for Expression<'t> {
                     // * else if named is false, then
 
                     if let Value::AssociativeArray(value) = value {
-                        // + if this is an array of (name, value) pairs, append each pair with a
-                        //   defined value to the result string as "name=value", after pct-encoding
-                        //   any characters that are not in the allow set, with the sep string
+                        // + if this is an array of (name, value) pairs, append
+                        //   each pair with a defined value to the result string
+                        //   as "name=value", after pct-encoding any characters
+                        //   that are not in the allow set, with the sep string
                         //   appended to the result between each defined pair.
+
+                        // NOTE: An empty string is a defined value (only an
+                        // absent variable or an empty list is undefined), so
+                        // every member is appended.
 
                         let mut first = true;
 
                         for (name, value) in value {
-                            if !value.is_empty() {
-                                if first {
-                                    first = false;
-                                } else {
-                                    write.write_char(behaviour.sep)?;
-                                }
+                            if first {
+                                first = false;
+                            } else {
+                                write.write_char(behaviour.sep)?;
                             }
 
                             write.encode(name, &satisfier)?;
@@ -265,20 +278,19 @@ impl<'t> Expand for Expression<'t> {
                             write.encode(value, &satisfier)?;
                         }
                     } else if let Value::List(value) = value {
-                        // + if this is a list, append each defined list member to the result
-                        //   string, after pct-encoding any characters that are not in the allow
-                        //   set, with the sep string appended to the result between each defined
-                        //   list member.
+                        // + if this is a list, append each defined list member
+                        //   to the result string, after pct-encoding any
+                        //   characters that are not in the allow set, with the
+                        //   sep string appended to the result between each
+                        //   defined list member.
 
                         let mut first = true;
 
                         for value in value {
-                            if !value.is_empty() {
-                                if first {
-                                    first = false;
-                                } else {
-                                    write.write_char(behaviour.sep)?;
-                                }
+                            if first {
+                                first = false;
+                            } else {
+                                write.write_char(behaviour.sep)?;
                             }
 
                             write.encode(value, &satisfier)?;
@@ -289,61 +301,60 @@ impl<'t> Expand for Expression<'t> {
                 // else if no explode modifier is given, then
 
                 if behaviour.named {
-                    // * if named is true, append the varname to the result string using the same
-                    //   encoding process as for literals, and
+                    // * if named is true, append the varname to the result
+                    //   string using the same encoding process as for literals,
+                    //   and
 
                     write.encode(var_name.name(), &satisfy::unreserved_or_reserved())?;
 
-                    // + if the value is empty, append the ifemp string to the result string and
-                    //   skip to the next varspec;
+                    // + if the value is empty, append the ifemp string to the
+                    //   result string and skip to the next varspec;
                     // + otherwise, append "=" to the result string; and
 
-                    // NOTE: Empty values are not meaningful currently, so this logic is skipped for
-                    // now
+                    // NOTE: Empty values are not meaningful currently, so this
+                    // logic is skipped for now
 
                     write.write_char('=')?;
                 }
 
                 if let Value::AssociativeArray(value) = value {
-                    // * if this variable's value is an associative array or any other form of
-                    //   paired (name, value) structure, append each pair with defined value to the
-                    //   result string as "name,value", after pct-encoding any characters that are
-                    //   not in the allow set, with a comma (",") appended to the result between
-                    //   each defined pair.
+                    // * if this variable's value is an associative array or any
+                    //   other form of paired (name, value) structure, append
+                    //   each pair with defined value to the result string as
+                    //   "name,value", after pct-encoding any characters that
+                    //   are not in the allow set, with a comma (",") appended
+                    //   to the result between each defined pair.
 
                     let mut first = true;
 
                     for (name, value) in value {
-                        if !value.is_empty() {
-                            if first {
-                                first = false;
-                            } else {
-                                write.write_char(',')?;
-                            }
-
-                            write.encode(name, &satisfier)?;
+                        if first {
+                            first = false;
+                        } else {
                             write.write_char(',')?;
-                            write.encode(value, &satisfier)?;
                         }
+
+                        write.encode(name, &satisfier)?;
+                        write.write_char(',')?;
+                        write.encode(value, &satisfier)?;
                     }
                 } else if let Value::List(value) = value {
-                    // * if this variable's value is a list, append each defined list member to the
-                    //   result string, after pct-encoding any characters that are not in the allow
-                    //   set, with a comma (",") appended to the result between each defined list
-                    //   member;
+                    // * if this variable's value is a list, append each defined
+                    //   list member to the result string, after pct-encoding
+                    //   any characters that are not in the allow set, with a
+                    //   comma (",") appended to the result between each defined
+                    //   list member;
 
                     let mut first = true;
 
                     for value in value {
-                        if !value.is_empty() {
-                            if first {
-                                first = false;
-                            } else {
-                                write.write_char(',')?;
-                            }
-
-                            write.encode(value, &satisfier)?;
+                        if first {
+                            first = false;
+                        } else {
+                            write.write_char(',')?;
                         }
+
+                        write.encode(value, &satisfier)?;
                     }
                 }
             }
@@ -374,6 +385,69 @@ impl Allow {
             Self::U => Box::new(satisfy::unreserved()),
             Self::UR => Box::new(satisfy::unreserved_or_reserved()),
         }
+    }
+}
+
+// -----------------------------------------------------------------------------
+
+// Prefix
+
+/// Returns the length in bytes of the first `length` characters of `value`.
+///
+/// Where pct-encoded triplets in a value are passed through as they are
+/// (reserved and fragment expansion), the triplets which together encode one
+/// code point count as one character, so that a prefix never ends within a
+/// triplet or between the octets of a multi-octet character (see
+/// [RFC6570 2.4.1](https://datatracker.ietf.org/doc/html/rfc6570#section-2.4.1)).
+fn prefix_length(value: &str, length: usize, allow: &Allow) -> usize {
+    let mut pos = 0;
+
+    for _ in 0..length {
+        let rest = &value[pos..];
+
+        pos += match (allow, rest.chars().next()) {
+            (_, None) => break,
+            (Allow::UR, Some('%')) => encoded_length(rest.as_bytes()).max(1),
+            (_, Some(c)) => c.len_utf8(),
+        };
+    }
+
+    pos
+}
+
+/// Returns the length in bytes of the pct-encoded character at the start of
+/// `bytes`: the triplets which together encode one code point, a single triplet
+/// where they do not, or zero where `bytes` does not start with a triplet.
+fn encoded_length(bytes: &[u8]) -> usize {
+    let continuations = match triplet(bytes) {
+        Some(0xc2..=0xdf) => 1,
+        Some(0xe0..=0xef) => 2,
+        Some(0xf0..=0xf4) => 3,
+        Some(_) => 0,
+        None => return 0,
+    };
+
+    let complete = (1..=continuations)
+        .all(|n| matches!(bytes.get(n * 3..).and_then(triplet), Some(0x80..=0xbf)));
+
+    if complete {
+        (continuations + 1) * 3
+    } else {
+        3
+    }
+}
+
+/// Returns the octet encoded by a pct-encoded triplet at the start of `bytes`,
+/// where there is one.
+fn triplet(bytes: &[u8]) -> Option<u8> {
+    match bytes {
+        [b'%', high, low, ..] => {
+            let high = char::from(*high).to_digit(16)?;
+            let low = char::from(*low).to_digit(16)?;
+
+            u8::try_from(high << 4 | low).ok()
+        }
+        _ => None,
     }
 }
 
@@ -467,10 +541,134 @@ static QUERY_CONTINUATION_BEHAVIOUR: Behaviour = Behaviour {
 
 // Literal
 
-impl<'t> Expand for Literal<'t> {
+impl Expand for Literal<'_> {
     fn expand(&self, _values: &Values, write: &mut impl Write) -> Result<(), ExpandError> {
         write.encode(self.value, &satisfy::unreserved_or_reserved())?;
 
         Ok(())
+    }
+}
+
+// -----------------------------------------------------------------------------
+
+// Tests
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        Template,
+        Value,
+        Values,
+    };
+
+    fn expand(template: &str, values: &Values) -> String {
+        Template::parse(template).unwrap().expand(values).unwrap()
+    }
+
+    fn composite_values() -> Values {
+        Values::default()
+            .add("list", Value::list(["a", "", "b"]))
+            .add(
+                "keys",
+                Value::associative_array([("a", "1"), ("b", ""), ("c", "3")]),
+            )
+            .add("single", Value::list([""]))
+            .add("none", Value::list(Vec::<String>::new()))
+    }
+
+    // An empty string is a defined value, so an empty member of a list or an
+    // associative array is expanded like any other. Only an absent variable, an
+    // explicitly undefined one or a list with no members is undefined (RFC6570
+    // 2.3).
+
+    #[test]
+    fn empty_list_members_are_expanded() {
+        let values = composite_values();
+
+        assert_eq!("a,,b", expand("{list}", &values));
+        assert_eq!("a,,b", expand("{+list}", &values));
+        assert_eq!("/a,,b", expand("{/list}", &values));
+        assert_eq!("?list=a,,b", expand("{?list}", &values));
+        assert_eq!(";list=a,,b", expand("{;list}", &values));
+    }
+
+    #[test]
+    fn empty_list_members_are_expanded_when_exploded() {
+        let values = composite_values();
+
+        assert_eq!("a,,b", expand("{list*}", &values));
+        assert_eq!("/a//b", expand("{/list*}", &values));
+        assert_eq!(".a..b", expand("{.list*}", &values));
+        assert_eq!("?list=a&list=&list=b", expand("{?list*}", &values));
+        assert_eq!(";list=a;list;list=b", expand("{;list*}", &values));
+    }
+
+    #[test]
+    fn empty_associative_array_values_are_expanded() {
+        let values = composite_values();
+
+        assert_eq!("a,1,b,,c,3", expand("{keys}", &values));
+        assert_eq!("?keys=a,1,b,,c,3", expand("{?keys}", &values));
+    }
+
+    #[test]
+    fn empty_associative_array_values_are_expanded_when_exploded() {
+        let values = composite_values();
+
+        assert_eq!("a=1,b=,c=3", expand("{keys*}", &values));
+        assert_eq!("/a=1/b=/c=3", expand("{/keys*}", &values));
+        assert_eq!("?a=1&b=&c=3", expand("{?keys*}", &values));
+        assert_eq!(";a=1;b;c=3", expand("{;keys*}", &values));
+    }
+
+    #[test]
+    fn single_empty_member_is_defined_and_no_members_is_undefined() {
+        let values = composite_values();
+
+        assert_eq!("x", expand("x{single}", &values));
+        assert_eq!("x/", expand("x{/single*}", &values));
+        assert_eq!("x?single=", expand("x{?single}", &values));
+        assert_eq!("x", expand("x{none}", &values));
+        assert_eq!("x", expand("x{/none*}", &values));
+        assert_eq!("x", expand("x{?none}", &values));
+    }
+
+    // A prefix is counted in characters. Where triplets are passed through
+    // (reserved and fragment expansion) a pct-encoded character is one
+    // character, and is never split (RFC6570 2.4.1).
+
+    #[test]
+    fn prefix_counts_characters_and_not_octets() {
+        let values = Values::default().add("var", Value::item("\u{20ac}uro"));
+
+        assert_eq!("%E2%82%AC", expand("{var:1}", &values));
+        assert_eq!("%E2%82%ACu", expand("{var:2}", &values));
+        assert_eq!("%E2%82%ACuro", expand("{var:9999}", &values));
+    }
+
+    #[test]
+    fn prefix_does_not_split_passed_through_triplets() {
+        let values = Values::default()
+            .add("euro", Value::item("%E2%82%ACuro"))
+            .add("a", Value::item("%41bc"))
+            .add("partial", Value::item("%E2%82"))
+            .add("invalid", Value::item("%zzz"));
+
+        assert_eq!("%E2%82%AC", expand("{+euro:1}", &values));
+        assert_eq!("%E2%82%ACu", expand("{+euro:2}", &values));
+        assert_eq!("#%E2%82%ACu", expand("{#euro:2}", &values));
+        assert_eq!("%41", expand("{+a:1}", &values));
+        assert_eq!("%41b", expand("{+a:2}", &values));
+        assert_eq!("%E2", expand("{+partial:1}", &values));
+        assert_eq!("%E2%82", expand("{+partial:2}", &values));
+        assert_eq!("%25z", expand("{+invalid:2}", &values));
+    }
+
+    #[test]
+    fn prefix_treats_triplets_as_text_when_they_are_encoded() {
+        let values = Values::default().add("euro", Value::item("%E2%82%ACuro"));
+
+        assert_eq!("%25E", expand("{euro:2}", &values));
+        assert_eq!("?euro=%25E2", expand("{?euro:3}", &values));
     }
 }

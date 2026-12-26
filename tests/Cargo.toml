@@ -5,12 +5,15 @@ categories.workspace = true
 description = "Tests, Benchmarks, etc. for URI Template System"
 documentation.workspace = true
 edition.workspace = true
-homepage.workspace = true
+keywords.workspace = true
 license.workspace = true
 publish = false
 readme = "README.md"
-rust-version.workspace = true
+repository.workspace = true
 version.workspace = true
+
+[lints]
+workspace = true
 
 [features]
 default = []

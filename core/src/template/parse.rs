@@ -90,7 +90,8 @@ impl<'t> TryParse<'t> for Template<'t> {
 
 impl<'t> TryParse<'t> for Vec<Component<'t>> {
     fn try_parse(raw: &'t str, global: usize) -> Result<(usize, Self), ParseError> {
-        let mut parsed_components = Self::new(); // TODO: Check if a default capacity estimation improves perf
+        // TODO: Check if a default capacity estimation improves perf
+        let mut parsed_components = Self::new();
         let mut state = ComponentState::default();
 
         loop {
@@ -385,7 +386,7 @@ impl<'t> TryParse<'t> for Option<Modifier> {
                     });
                 }
                 ModifierNext::TrailingDigit if rest.starts_with(is_digit) => {
-                    if state.position < 4 {
+                    if state.position < 5 {
                         state.position += 1;
                     } else {
                         return Err(ParseError::UnexpectedInput {
@@ -511,5 +512,100 @@ const fn is_literal_unicode(c: char) -> bool {
         | '\u{0f0000}'..='\u{0ffffd}'
         | '\u{100000}'..='\u{10fffd}' => true,
         _ => false,
+    }
+}
+
+// -----------------------------------------------------------------------------
+
+// Tests
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        template::{
+            Component,
+            Literal,
+        },
+        Template,
+    };
+
+    // A run of literal characters is one component, whatever mixture of ASCII,
+    // triplets and other characters it holds. Two or more adjacent characters
+    // outside ASCII were once measured in characters where bytes were meant,
+    // which ended the literal early and began another.
+
+    #[test]
+    fn literals_are_single_components() {
+        for template in [
+            "a",
+            "\u{e9}\u{e9}a",
+            "\u{20ac}\u{20ac}\u{20ac}/",
+            "a\u{e9}\u{e9}a%41\u{e9}\u{e9}\u{e9}/%41\u{1f600}\u{1f600}a",
+        ] {
+            let parsed = Template::parse(template).unwrap();
+            let expected = vec![Component::Literal(Literal::new(template))];
+
+            assert_eq!(expected, parsed.components, "{template}");
+        }
+    }
+
+    // A pct-encoded triplet followed by any further literal character once made
+    // the literal parser loop without advancing (issue #10).
+
+    #[test]
+    fn literals_containing_triplets_parse() {
+        for template in [
+            "%41",
+            "%41a",
+            "a%41",
+            "a%41b",
+            "%41%42%43d",
+            "%41-",
+            "%410",
+            "%41\u{e9}",
+            "\u{e9}%41\u{e9}",
+            "http://example.com/a%20b",
+            "/caf%C3%A9/{var}",
+            "{var}%20{var}%20x",
+        ] {
+            assert!(Template::parse(template).is_ok(), "{template}");
+        }
+    }
+
+    #[test]
+    fn incomplete_triplets_in_literals_are_rejected() {
+        for template in ["%", "%4", "%4g", "a%", "a%4", "%41%", "100%"] {
+            assert!(Template::parse(template).is_err(), "{template}");
+        }
+    }
+
+    // max-length = %x31-39 0*3DIGIT ; positive integer < 10000
+
+    #[test]
+    fn prefix_lengths_within_range_parse() {
+        for template in [
+            "{var:1}",
+            "{var:9}",
+            "{var:10}",
+            "{var:999}",
+            "{var:1000}",
+            "{var:9999}",
+        ] {
+            assert!(Template::parse(template).is_ok(), "{template}");
+        }
+    }
+
+    #[test]
+    fn prefix_lengths_out_of_range_are_rejected() {
+        for template in [
+            "{var:}",
+            "{var:0}",
+            "{var:01}",
+            "{var:10000}",
+            "{var:99999}",
+            "{var:-1}",
+        ] {
+            assert!(Template::parse(template).is_err(), "{template}");
+        }
     }
 }

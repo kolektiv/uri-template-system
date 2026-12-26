@@ -5,11 +5,15 @@ categories.workspace = true
 description = "URI Template (RFC 6570) Parsing, Expansion and Matching"
 documentation.workspace = true
 edition.workspace = true
-homepage.workspace = true
+keywords.workspace = true
 license.workspace = true
 readme = "README.md"
+repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
+
+[lints]
+workspace = true
 
 [dependencies]
 uri-template-system-core = { path = "../core", version = "0.1.5" }

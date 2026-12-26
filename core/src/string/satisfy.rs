@@ -130,7 +130,7 @@ impl Satisfy for PercentEncoded {
         let mut pos = 0;
 
         loop {
-            match input[pos..].as_bytes() {
+            match &input.as_bytes()[pos..] {
                 [b'%', a, b, ..] if a.is_ascii_hexdigit() && b.is_ascii_hexdigit() => pos += 3,
                 _ => break,
             }
@@ -166,12 +166,9 @@ where
 {
     fn satisfy(&self, input: &str) -> usize {
         input
-            .chars()
-            .position(|c| c.is_ascii() || !(self.predicate)(c))
-            .map_or_else(
-                || input.len(),
-                |p| (p..p + 4).find(|p| input.is_char_boundary(*p)).unwrap(),
-            )
+            .char_indices()
+            .find(|(_, c)| c.is_ascii() || !(self.predicate)(*c))
+            .map_or(input.len(), |(position, _)| position)
     }
 }
 
@@ -245,7 +242,7 @@ where
                 break;
             }
 
-            if exhausted.1 {
+            if exhausted.0 {
                 match self.0.satisfy(&input[pos..]) {
                     n if n > 0 => {
                         pos += n;
@@ -290,5 +287,75 @@ where
         }
 
         pos
+    }
+}
+
+// -----------------------------------------------------------------------------
+
+// Tests
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const fn is_a(b: u8) -> bool {
+        b == b'a'
+    }
+
+    const fn is_e_acute(c: char) -> bool {
+        c == '\u{e9}'
+    }
+
+    // A composite satisfier matches the longest prefix made of any sequence of
+    // its parts, whichever part matches first and whichever follows it.
+
+    #[test]
+    fn tuple_2_matches_parts_in_any_order() {
+        let satisfier = (Ascii::new(is_a), PercentEncoded);
+
+        for (input, expected) in [
+            ("", 0),
+            ("b", 0),
+            ("a", 1),
+            ("%41", 3),
+            ("a%41", 4),
+            ("%41a", 4),
+            ("a%41a%41", 8),
+            ("%41a%41a", 8),
+            ("%41ab", 4),
+            ("%4", 0),
+        ] {
+            assert_eq!(expected, satisfier.satisfy(input), "{input}");
+        }
+    }
+
+    #[test]
+    fn tuple_3_matches_parts_in_any_order() {
+        let satisfier = (Ascii::new(is_a), PercentEncoded, Unicode::new(is_e_acute));
+
+        for (input, expected) in [
+            ("", 0),
+            ("b", 0),
+            ("a", 1),
+            ("%41", 3),
+            ("\u{e9}", 2),
+            ("a%41", 4),
+            ("%41a", 4),
+            ("a\u{e9}", 3),
+            ("\u{e9}a", 3),
+            ("%41\u{e9}", 5),
+            ("\u{e9}%41", 5),
+            ("a%41\u{e9}", 6),
+            ("a\u{e9}%41", 6),
+            ("%41a\u{e9}", 6),
+            ("%41\u{e9}a", 6),
+            ("\u{e9}a%41", 6),
+            ("\u{e9}%41a", 6),
+            ("%41a%41a\u{e9}\u{e9}a%41", 16),
+            ("%41ab", 4),
+            ("\u{e9}\u{e9}b", 4),
+        ] {
+            assert_eq!(expected, satisfier.satisfy(input), "{input}");
+        }
     }
 }

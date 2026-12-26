@@ -1,4 +1,4 @@
 [toolchain]
-channel = "stable"
-components = [ "rust-src" ]
+channel = "nightly-2026-12-25"
+components = ["clippy", "rust-analyzer", "rust-src", "rustfmt"]
 profile = "default"
